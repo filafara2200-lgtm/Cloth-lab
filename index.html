@@ -32,9 +32,8 @@ button.active{background:#536bff;border-color:#8493ff}
   <div id="status">Загрузка 3D-сцены…</div>
 </div>
 <div id="loading">Загружаю 3D-движок…</div>
-<script src="https://cdn.babylonjs.com/babylon.js"></script>
-<script>
-(() => {
+<script src="https://cdn.babylonjs.com/babylon.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/babylonjs@7.54.3/babylon.js'"></script>
+  <script>(() => {
  const loading=document.getElementById('loading'), status=document.getElementById('status');
  if(!window.BABYLON){loading.textContent='Не удалось загрузить 3D-движок. Проверь подключение к интернету.';return;}
  const B= BABYLON, canvas=document.getElementById('renderCanvas');
