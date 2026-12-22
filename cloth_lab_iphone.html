@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Cloth Lab — 3D prototype</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#11151d;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f4f5f7}
+#renderCanvas{width:100%;height:100%;display:block;touch-action:none;outline:none}
+.panel{position:absolute;left:12px;right:12px;top:12px;padding:13px 14px;border:1px solid #ffffff20;border-radius:16px;background:#151b25dd;backdrop-filter:blur(14px);pointer-events:none}
+h1{font-size:16px;margin:0 0 5px;font-weight:700;letter-spacing:.2px}
+p{font-size:12px;line-height:1.4;color:#c2cad6;margin:0}
+.controls{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{border:1px solid #ffffff25;background:#202a38;color:#fff;padding:11px 13px;border-radius:12px;font-size:13px;font-weight:600}
+button.active{background:#536bff;border-color:#8493ff}
+#status{font-size:11px;color:#c2cad6;padding:7px 10px;background:#151b25dd;border-radius:10px;flex:1;min-width:130px}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:#11151d;font-size:14px;color:#dce3ed}
+</style>
+</head>
+<body>
+<canvas id="renderCanvas"></canvas>
+<div class="panel">
+  <h1>Cloth Lab · интерактивный прототип</h1>
+  <p>Проводи пальцем по рубашке или юбке: появится локальная деформация ткани. Перетаскивай фон, чтобы вращать модель; своди/разводи пальцы для масштаба.</p>
+</div>
+<div class="controls">
+  <button id="touchBtn" class="active">Касание ткани: ВКЛ</button>
+  <button id="resetBtn">Сбросить ткань</button>
+  <div id="status">Загрузка 3D-сцены…</div>
+</div>
+<div id="loading">Загружаю 3D-движок…</div>
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<script>
+(() => {
+ const loading=document.getElementById('loading'), status=document.getElementById('status');
+ if(!window.BABYLON){loading.textContent='Не удалось загрузить 3D-движок. Проверь подключение к интернету.';return;}
+ const B= BABYLON, canvas=document.getElementById('renderCanvas');
+ const engine=new B.Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true,antialias:true});
+ const scene=new B.Scene(engine); scene.clearColor=new B.Color4(.055,.068,.09,1);
+ const camera=new B.ArcRotateCamera('camera',-Math.PI/2,Math.PI/2.12,6.7,new B.Vector3(0,1.55,0),scene);
+ camera.attachControl(canvas,true); camera.lowerRadiusLimit=4.3;camera.upperRadiusLimit=9;camera.wheelPrecision=45;camera.panningSensibility=0;
+ const hemi=new B.HemisphericLight('soft',new B.Vector3(0,1,0),scene);hemi.intensity=.85;
+ const key=new B.DirectionalLight('key',new B.Vector3(-3,-6,4),scene);key.position=new B.Vector3(4,7,-4);key.intensity=1.25;
+ const fill=new B.PointLight('fill',new B.Vector3(-3,3,3),scene);fill.intensity=35;fill.diffuse=new B.Color3(.45,.55,1);
+ const mat=(name,color,rough=.75)=>{let m=new B.StandardMaterial(name,scene);m.diffuseColor=B.Color3.FromHexString(color);m.specularColor=new B.Color3(.16,.16,.16);m.specularPower=(1-rough)*80+8;return m;};
+ const skin=mat('porcelain','#d5a98f'), shirt=mat('shirt · ivory','#e8e2d5'), skirt=mat('skirt · deep blue','#263b68'), pleat=mat('pleat highlights','#435b8d'), dark=mat('shoes','#20232c'), hair=mat('hair','#3b2a27'), face=mat('face','#d9b39b');
+ const ground= B.MeshBuilder.CreateGround('ground',{width:20,height:20},scene);ground.position.y=-.04;let gm=mat('floor','#171e2a');gm.specularColor=new B.Color3(.03,.03,.03);ground.material=gm;
+ const sphere=(name,pos,scale,material)=>{let m=B.MeshBuilder.CreateSphere(name,{diameter:1,segments:24},scene);m.position.copyFrom(pos);m.scaling.copyFrom(scale);m.material=material;return m;};
+ const cyl=(name,pos,h,top,bot,material)=>{let m=B.MeshBuilder.CreateCylinder(name,{height:h,diameterTop:top,diameterBottom:bot,tessellation:32},scene);m.position.copyFrom(pos);m.material=material;return m;};
+ // Stylized, fully clothed mannequin base
+ sphere('head',new B.Vector3(0,2.78,0),new B.Vector3(.48,.58,.42),face);
+ sphere('hair cap',new B.Vector3(0,3.02,-.035),new B.Vector3(.51,.42,.44),hair);
+ sphere('hair back',new B.Vector3(0,2.72,-.22),new B.Vector3(.49,.65,.28),hair);
+ cyl('neck',new B.Vector3(0,2.36,0),.25,.22,.22,skin);
+ // shirt torso
+ let torso=cyl('shirt torso',new B.Vector3(0,1.88,0),.92,.76,.62,shirt);torso.scaling.z=.48;
+ sphere('shirt shoulders',new B.Vector3(0,2.22,0),new B.Vector3(.94,.28,.48),shirt);
+ // collar and buttons
+ let collar1=sphere('collar left',new B.Vector3(-.12,2.34,.22),new B.Vector3(.22,.17,.08),shirt);collar1.rotation.z=-.35;
+ let collar2=sphere('collar right',new B.Vector3(.12,2.34,.22),new B.Vector3(.22,.17,.08),shirt);collar2.rotation.z=.35;
+ for(let y=2.17;y>1.62;y-=.14){sphere('button',new B.Vector3(0,y,.247),new B.Vector3(.035,.035,.018),dark);}
+ // sleeves and arms
+ for(let s of [-1,1]){
+   let sleeve=cyl('sleeve',new B.Vector3(s*.52,1.99,0),.68,.25,.31,shirt);sleeve.rotation.z=s*.23;
+   let arm=cyl('covered arm',new B.Vector3(s*.65,1.49,0),.65,.17,.2,shirt);arm.rotation.z=-s*.12;
+   sphere('cuff',new B.Vector3(s*.68,1.17,0),new B.Vector3(.22,.10,.22),shirt);
+   sphere('hand',new B.Vector3(s*.68,1.04,.01),new B.Vector3(.17,.22,.16),skin);
+ }
+ // waist and skirt, with individual pleated panels
+ cyl('waistband',new B.Vector3(0,1.34,0),.16,.58,.58,skirt);
+ const panels=[];
+ for(let i=0;i<24;i++){
+   const a=i*Math.PI*2/24;
+   const panel=B.MeshBuilder.CreateBox('skirt pleat '+i,{width:.145,height:.78,depth:.09},scene);
+   panel.position=new B.Vector3(Math.sin(a)*.39,.91,Math.cos(a)*.30);
+   panel.rotation.y=a; panel.material=(i%3===0?pleat:skirt); panel.metadata={cloth:true,base:panel.position.clone(),angle:a,original:panel.position.clone(),strength:0};
+   panels.push(panel);
+ }
+ // legs with opaque tights and shoes
+ for(let s of [-1,1]){
+   cyl('opaque tights',new B.Vector3(s*.19,.39,0),.83,.22,.25,dark);
+   sphere('shoe',new B.Vector3(s*.19,.08,.13),new B.Vector3(.25,.16,.42),dark);
+ }
+ // small stage ring
+ let ring=B.MeshBuilder.CreateTorus('stage ring',{diameter:2.3,thickness:.018,tessellation:80},scene);ring.position.y=.01;ring.material=mat('ring','#4b5a76');
+ // interaction: nearest cloth panel gets a temporary pull/deformation, then eases back
+ let enabled=true, active=false, lastPoint=null, hitCount=0;
+ const ray=B.Ray();
+ function clothHit(){
+   const pick=scene.pick(scene.pointerX,scene.pointerY,m=>m.metadata&&m.metadata.cloth);
+   if(pick&&pick.hit&&pick.pickedMesh){
+     const p=pick.pickedMesh, d=pick.pickedPoint;
+     p.metadata.strength=Math.min(1.25,p.metadata.strength+.45);
+     p.metadata.target=d.clone();
+     p.metadata.target.y=Math.max(.52,Math.min(1.32,d.y));
+     hitCount++;status.textContent='Ткань деформирована · касаний: '+hitCount;
+   }
+ }
+ scene.onPointerObservable.add((pi)=>{
+   if(!enabled)return;
+   if(pi.type===B.PointerEventTypes.POINTERDOWN){active=true;clothHit();}
+   if(pi.type===B.PointerEventTypes.POINTERMOVE&&active){clothHit();}
+   if(pi.type===B.PointerEventTypes.POINTERUP){active=false;}
+ });
+ document.getElementById('touchBtn').onclick=()=>{enabled=!enabled;let b=document.getElementById('touchBtn');b.textContent='Касание ткани: '+(enabled?'ВКЛ':'ВЫКЛ');b.classList.toggle('active',enabled);};
+ document.getElementById('resetBtn').onclick=()=>{panels.forEach(p=>{p.position.copyFrom(p.metadata.base);p.metadata.strength=0;});hitCount=0;status.textContent='Ткань сброшена';};
+ scene.onBeforeRenderObservable.add(()=>{
+   const dt=engine.getDeltaTime()/1000;
+   panels.forEach(p=>{
+     let md=p.metadata;
+     if(md.strength>0){
+       md.strength=Math.max(0,md.strength-dt*.55);
+       let target=md.target||md.base;
+       let outward=new B.Vector3(Math.sin(md.angle),0,Math.cos(md.angle));
+       p.position=B.Vector3.Lerp(md.base,target.add(outward.scale(.18*md.strength)),Math.min(1,md.strength));
+       p.rotation.z=Math.sin(md.angle)*.12*md.strength;
+     }else{p.position=B.Vector3.Lerp(p.position,md.base,.12);p.rotation.z*=.85;}
+   });
+ });
+ engine.runRenderLoop(()=>scene.render());
+ window.addEventListener('resize',()=>engine.resize());
+ loading.style.display='none';status.textContent='Готово · касайся юбки, вращай модель';
+})();
+</script>
+</body></html>
