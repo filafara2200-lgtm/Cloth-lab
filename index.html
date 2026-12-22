@@ -87,7 +87,6 @@ button.active{background:#536bff;border-color:#8493ff}
  let ring=B.MeshBuilder.CreateTorus('stage ring',{diameter:2.3,thickness:.018,tessellation:80},scene);ring.position.y=.01;ring.material=mat('ring','#4b5a76');
  // interaction: nearest cloth panel gets a temporary pull/deformation, then eases back
  let enabled=true, active=false, lastPoint=null, hitCount=0;
- const ray=B.Ray();
  function clothHit(){
    const pick=scene.pick(scene.pointerX,scene.pointerY,m=>m.metadata&&m.metadata.cloth);
    if(pick&&pick.hit&&pick.pickedMesh){
